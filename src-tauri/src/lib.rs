@@ -439,6 +439,34 @@ async fn ensure_video_cover(
 }
 
 #[tauri::command]
+async fn ensure_video_frames(
+    root_path: String,
+    file_path: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<Vec<String>, String> {
+    let root = canonical_root(&root_path).map_err(|error| error.to_string())?;
+    let file =
+        ensure_existing_file_under_root(&root, &file_path).map_err(|error| error.to_string())?;
+    let extension = file
+        .extension()
+        .and_then(|value| value.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    if !is_video_extension(&extension) {
+        return Ok(Vec::new());
+    }
+
+    let cover_dir = state.cover_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let metadata = fs::metadata(&file).ok()?;
+        Some(ensure_frames_for_video(&file, &metadata, &cover_dir))
+    })
+    .await
+    .map_err(|error| error.to_string())
+    .map(|frames| frames.unwrap_or_default())
+}
+
+#[tauri::command]
 fn load_cached_library(
     root_path: String,
     download_path: Option<String>,
@@ -1132,6 +1160,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             scan_library,
             ensure_video_cover,
+            ensure_video_frames,
             load_latest_report,
             load_cached_library,
             load_operation_logs,
@@ -2779,6 +2808,121 @@ fn cover_path_for_video(
     hasher.update(format!("{normalized_percent:.2}").as_bytes());
     let hash = hasher.finalize();
     cover_dir.join(format!("{hash:x}.jpg"))
+}
+
+const FRAME_COUNT: usize = 10;
+
+fn frame_percent_for_index(index: usize) -> f64 {
+    let step = 100.0 / (FRAME_COUNT as f64 + 1.0);
+    step * (index as f64 + 1.0)
+}
+
+fn frame_path_for_video(
+    video_path: &Path,
+    metadata: &fs::Metadata,
+    cover_dir: &Path,
+    index: usize,
+) -> PathBuf {
+    let modified_unix = metadata
+        .modified()
+        .map(system_time_to_unix)
+        .unwrap_or_default();
+    let mut hasher = Sha256::new();
+    hasher.update(video_path.to_string_lossy().to_ascii_lowercase().as_bytes());
+    hasher.update(b"|frame|");
+    hasher.update(index.to_string().as_bytes());
+    hasher.update(b"|");
+    hasher.update(metadata.len().to_string().as_bytes());
+    hasher.update(b"|");
+    hasher.update(modified_unix.to_string().as_bytes());
+    let hash = hasher.finalize();
+    cover_dir.join(format!("{hash:x}.jpg"))
+}
+
+fn ensure_frame_for_video(
+    video_path: &Path,
+    metadata: &fs::Metadata,
+    cover_dir: &Path,
+    index: usize,
+) -> Option<String> {
+    if fs::create_dir_all(cover_dir).is_err() {
+        return None;
+    }
+
+    let frame_path = frame_path_for_video(video_path, metadata, cover_dir, index);
+    if frame_path.is_file() {
+        return Some(frame_path.to_string_lossy().to_string());
+    }
+
+    if !ffmpeg_available() {
+        return None;
+    }
+
+    let duration = video_duration_seconds(video_path).unwrap_or(0.0);
+    let percent = frame_percent_for_index(index);
+    let seconds = if duration <= 0.0 {
+        percent * 5.0 / 100.0
+    } else {
+        let target = duration * percent / 100.0;
+        target.clamp(0.0, (duration - 0.2).max(0.0))
+    };
+    let seek_timestamp = format!("{seconds:.3}");
+
+    let temporary_path = frame_path.with_extension("tmp.jpg");
+    let _ = fs::remove_file(&temporary_path);
+
+    let output = quiet_command(ffmpeg_tool_path("ffmpeg"))
+        .args([
+            "-y",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-ss",
+            &seek_timestamp,
+            "-i",
+        ])
+        .arg(video_path)
+        .args(["-frames:v", "1", "-q:v", "3"])
+        .arg(&temporary_path)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .output();
+
+    match output {
+        Ok(result) if result.status.success() && temporary_path.is_file() => {
+            let moved = fs::rename(&temporary_path, &frame_path)
+                .or_else(|_| fs::copy(&temporary_path, &frame_path).map(|_| ()))
+                .is_ok();
+            if moved {
+                let _ = fs::remove_file(&temporary_path);
+                frame_path
+                    .is_file()
+                    .then(|| frame_path.to_string_lossy().to_string())
+            } else {
+                let _ = fs::remove_file(&temporary_path);
+                None
+            }
+        }
+        _ => {
+            let _ = fs::remove_file(&temporary_path);
+            None
+        }
+    }
+}
+
+fn ensure_frames_for_video(
+    video_path: &Path,
+    metadata: &fs::Metadata,
+    cover_dir: &Path,
+) -> Vec<String> {
+    let mut frames = Vec::with_capacity(FRAME_COUNT);
+    for index in 0..FRAME_COUNT {
+        if let Some(path) = ensure_frame_for_video(video_path, metadata, cover_dir, index) {
+            frames.push(path);
+        }
+    }
+    frames
 }
 
 fn normalize_cover_capture_percent(value: Option<f64>) -> f64 {

@@ -264,7 +264,7 @@ button {
 }
 
 .archive-page {
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+  grid-template-columns: minmax(0, 1fr) minmax(460px, 560px);
 }
 
 /* ========== Cards / Panels ========== */
@@ -1668,16 +1668,48 @@ button {
   font-size: 12px;
 }
 
-.archive-cover {
+.archive-frames {
   overflow: hidden;
   width: 100%;
   border-radius: 10px;
   cursor: pointer;
 }
 
-.archive-cover .cover {
-  height: auto;
+.frame-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.frame-cell {
+  position: relative;
+  overflow: hidden;
   aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.frame-cell img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.frame-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #888;
+  font-size: 11px;
+}
+
+.frame-fallback.failed {
+  color: #bbb;
 }
 
 .archive-candidate-list {
@@ -2106,7 +2138,7 @@ button {
   }
 
   .archive-page {
-    grid-template-columns: minmax(0, 1fr) minmax(280px, 320px);
+    grid-template-columns: minmax(0, 1fr) minmax(420px, 500px);
   }
 
   .dedup-stats {
@@ -2132,6 +2164,6 @@ button {
   }
 
   .archive-page {
-    grid-template-columns: minmax(0, 1fr) minmax(260px, 300px);
+    grid-template-columns: minmax(0, 1fr) minmax(380px, 440px);
   }
 }

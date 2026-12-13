@@ -1196,6 +1196,7 @@ function ArchivePage({
   const [specificActorSortDirection, setSpecificActorSortDirection] = useState<SortDirection>("asc");
   const loadedCodesRef = useRef(new Set<string>());
   const autoSearchRef = useRef(new Set<string>());
+  const framesRequestedRef = useRef(new Set<string>());
   const videos = useMemo(() => appreciationVideos.map(libraryFileToActorVideo), [appreciationVideos]);
   const selectedVideo = videos.find((video) => video.path === selectedPath) ?? videos[0] ?? null;
   const normalizedCode = selectedVideo ? normalizeArchiveCode(selectedVideo.name) : "";
@@ -1243,6 +1244,16 @@ function ArchivePage({
       setSelectedPath(videos[0].path);
     }
   }, [selectedPath, videos]);
+
+  // 后台批量预生成所有待归档视频的十帧截图，切换时秒出。
+  useEffect(() => {
+    if (!settings.rootPath || videos.length === 0) return;
+    for (const video of videos) {
+      if (framesRequestedRef.current.has(video.path)) continue;
+      framesRequestedRef.current.add(video.path);
+      requestVideoFrames(settings.rootPath, video.path);
+    }
+  }, [videos, settings.rootPath]);
 
   useEffect(() => {
     setSelectedActorPath(null);
@@ -1572,11 +1583,9 @@ function ArchivePage({
 
         {selectedVideo ? (
           <>
-            <div className="archive-cover" onClick={() => onOpenVideo(selectedVideo.path)} role="button" tabIndex={0}>
-              <VideoCover
+            <div className="archive-frames" onClick={() => onOpenVideo(selectedVideo.path)} role="button" tabIndex={0}>
+              <FrameStrip
                 rootPath={settings.rootPath}
-                coverCapturePercent={settings.coverCapturePercent}
-                scrollRoot={null}
                 video={selectedVideo}
                 eager
               />
@@ -2097,6 +2106,51 @@ function requestVideoCover(rootPath: string, filePath: string, coverCapturePerce
   };
 }
 
+let activeFrameRequests = 0;
+const frameRequestQueue: Array<() => void> = [];
+const FRAME_REQUEST_CONCURRENCY = 2;
+
+function runNextFrameRequest() {
+  if (activeFrameRequests >= FRAME_REQUEST_CONCURRENCY) return;
+  const next = frameRequestQueue.shift();
+  next?.();
+}
+
+function requestVideoFrames(rootPath: string, filePath: string) {
+  let cancelled = false;
+
+  const promise = new Promise<string[]>((resolve, reject) => {
+    const run = () => {
+      if (cancelled) {
+        resolve([]);
+        runNextFrameRequest();
+        return;
+      }
+
+      activeFrameRequests += 1;
+      invoke<string[]>("ensure_video_frames", { rootPath, filePath })
+        .then(resolve, reject)
+        .finally(() => {
+          activeFrameRequests = Math.max(0, activeFrameRequests - 1);
+          runNextFrameRequest();
+        });
+    };
+
+    if (activeFrameRequests < FRAME_REQUEST_CONCURRENCY) {
+      run();
+    } else {
+      frameRequestQueue.push(run);
+    }
+  });
+
+  return {
+    promise,
+    cancel: () => {
+      cancelled = true;
+    }
+  };
+}
+
 function VideoGrid({
   rootPath,
   coverCapturePercent,
@@ -2435,6 +2489,78 @@ function VideoCover({
           <span>暂无封面</span>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function FrameStrip({
+  rootPath,
+  video,
+  eager = false
+}: {
+  rootPath: string;
+  video: ActorVideo;
+  eager?: boolean;
+}) {
+  const [frames, setFrames] = useState<string[]>([]);
+  const [failed, setFailed] = useState(false);
+  const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    setFrames([]);
+    setFailed(false);
+    requestIdRef.current += 1;
+  }, [video.path]);
+
+  useEffect(() => {
+    if (!eager) return;
+
+    let cancelled = false;
+    const requestId = requestIdRef.current + 1;
+    requestIdRef.current = requestId;
+    let frameRequest: ReturnType<typeof requestVideoFrames> | null = null;
+
+    const loadFrames = async () => {
+      try {
+        frameRequest = requestVideoFrames(rootPath, video.path);
+        const result = await frameRequest.promise;
+        if (cancelled || requestIdRef.current !== requestId) return;
+        setFrames(result);
+        if (result.length === 0) setFailed(true);
+      } catch {
+        if (!cancelled && requestIdRef.current === requestId) {
+          setFailed(true);
+        }
+      }
+    };
+
+    void loadFrames();
+    return () => {
+      cancelled = true;
+      frameRequest?.cancel();
+    };
+  }, [rootPath, video.path, eager]);
+
+  const slots = Array.from({ length: 10 }, (_, index) => frames[index] ?? null);
+
+  return (
+    <div className="frame-strip">
+      {slots.map((src, index) => (
+        <div className="frame-cell" key={index} style={visualStyle(video.name)}>
+          {src ? (
+            <img
+              src={convertFileSrc(src)}
+              alt=""
+              loading="lazy"
+              onError={() => setFrames((current) => current.map((frame, i) => (i === index ? "" : frame)))}
+            />
+          ) : (
+            <div className={failed ? "frame-fallback failed" : "frame-fallback"}>
+              <span>{Math.round(((index + 1) / 11) * 100)}%</span>
+            </div>
+          )}
+        </div>
+      ))}
     </div>
   );
 }
