@@ -1637,14 +1637,6 @@ function ArchivePage({
                 })
               )}
             </div>
-            {movePreview ? (
-              <div className="archive-move-preview">
-                <span className="archive-move-preview-label">预备移动路径</span>
-                <span className={`archive-move-preview-path ${movePreview.status === "ready" ? "ready" : "conflict"}`} title={movePreview.targetPath ? displayPath(movePreview.targetPath) : ""}>
-                  {movePreview.targetPath ? displayPath(movePreview.targetPath) : movePreview.message || "目标未确定"}
-                </span>
-              </div>
-            ) : null}
             {archiveMessage ? <div className="muted-box">{archiveMessage}</div> : null}
             <div className="archive-actions">
               <div className="archive-action-icons">
@@ -2699,8 +2691,6 @@ function FrameStrip({
                 else stepNext();
               }}>
                 <img className="frame-preview-img" src={convertFileSrc(previewSrc)} alt="" />
-                <span className="frame-preview-img-hint prev">‹</span>
-                <span className="frame-preview-img-hint next">›</span>
               </div>
               <button className="frame-preview-nav" onClick={stepNext} title="下一张" aria-label="下一张">
                 <ChevronRight size={28} />
