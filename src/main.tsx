@@ -2594,6 +2594,7 @@ function FrameStrip({
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const requestIdRef = useRef(0);
   const stripRef = useRef<HTMLDivElement | null>(null);
+  const thumbsRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setFrames([]);
@@ -2648,6 +2649,16 @@ function FrameStrip({
     return () => window.removeEventListener("keydown", onKey);
   }, [previewIndex]);
 
+  useEffect(() => {
+    if (previewIndex === null) return;
+    const thumbs = thumbsRef.current;
+    if (!thumbs) return;
+    const active = thumbs.querySelector<HTMLElement>(`[data-thumb-index="${previewIndex}"]`);
+    if (!active) return;
+    const targetLeft = active.offsetLeft - thumbs.clientWidth / 2 + active.offsetWidth / 2;
+    thumbs.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" });
+  }, [previewIndex]);
+
   return (
     <>
       <div className="frame-strip" ref={stripRef}>
@@ -2696,11 +2707,12 @@ function FrameStrip({
                 <ChevronRight size={28} />
               </button>
             </div>
-            <div className="frame-preview-thumbs">
+            <div className="frame-preview-thumbs" ref={thumbsRef}>
               {slots.map((src, index) => (
                 <button
                   className={index === previewIndex ? "frame-preview-thumb active" : "frame-preview-thumb"}
                   key={index}
+                  data-thumb-index={index}
                   onClick={() => setPreviewIndex(index)}
                   title={`${Math.round(((index + 1) / (total + 1)) * 100)}%`}
                 >
