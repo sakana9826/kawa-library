@@ -8,10 +8,13 @@ import {
   ArrowUp,
   Archive,
   BadgeAlert,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   CheckCircle2,
+  CircleX,
+  ExternalLink,
   FileVideo,
   FolderPlus,
   Library,
@@ -1594,7 +1597,10 @@ function ArchivePage({
             </div>
             <div className="meta-list">
               <MetaItem label="识别番号" value={lookup?.code || normalizedCode || selectedVideo.name} />
-              <MetaItem label="搜索状态" value={archiveLookupText(lookup, searchingCodes.has(normalizedCode))} />
+              <MetaItem
+                label="搜索状态"
+                node={<ArchiveSearchState lookup={lookup} searching={searchingCodes.has(normalizedCode)} />}
+              />
               <MetaItem label="搜索站点" value={settings.metadataSiteUrl || DEFAULT_METADATA_SITE} />
             </div>
             <div className="archive-candidate-list">
@@ -1631,21 +1637,53 @@ function ArchivePage({
                 })
               )}
             </div>
-            {movePreview ? <div className="muted-box">{movePreview.message}</div> : null}
+            {movePreview ? (
+              <div className="archive-move-preview">
+                <span className="archive-move-preview-label">预备移动路径</span>
+                <span className={`archive-move-preview-path ${movePreview.status === "ready" ? "ready" : "conflict"}`} title={movePreview.targetPath ? displayPath(movePreview.targetPath) : ""}>
+                  {movePreview.targetPath ? displayPath(movePreview.targetPath) : movePreview.message || "目标未确定"}
+                </span>
+              </div>
+            ) : null}
             {archiveMessage ? <div className="muted-box">{archiveMessage}</div> : null}
-            <div className="action-stack archive-actions">
-              <button className="ghost-button" onClick={() => onOpenVideo(selectedVideo.path)}>
-                <Play size={17} />
-                <span>播放</span>
-              </button>
-              <button className="primary-button" disabled={(!settings.onlineMetadataEnabled && !isFc2Code) || !normalizedCode || searchingCodes.has(normalizedCode)} onClick={() => searchCode(normalizedCode)}>
-                <Search size={17} />
-                <span>{searchingCodes.has(normalizedCode) ? "搜索中" : isFc2Code ? "判断 FC2" : "搜索演员"}</span>
-              </button>
-              <button className="ghost-button" disabled={archiveBusy || actors.length === 0} onClick={() => setSpecificActorOpen((value) => !value)}>
-                <UserRound size={17} />
-                <span>移动到指定演员</span>
-              </button>
+            <div className="archive-actions">
+              <div className="archive-action-icons">
+                <IconAction
+                  label="播放"
+                  disabled={false}
+                  onClick={() => onOpenVideo(selectedVideo.path)}
+                  tone="default"
+                >
+                  <Play size={18} />
+                </IconAction>
+                <IconAction
+                  label={searchingCodes.has(normalizedCode) ? "搜索中" : isFc2Code ? "判断 FC2" : "搜索演员"}
+                  disabled={(!settings.onlineMetadataEnabled && !isFc2Code) || !normalizedCode || searchingCodes.has(normalizedCode)}
+                  onClick={() => searchCode(normalizedCode)}
+                  tone="primary"
+                >
+                  {searchingCodes.has(normalizedCode) ? <Loader2 className="spin" size={18} /> : <Search size={18} />}
+                </IconAction>
+                <IconAction
+                  label="移动到指定演员"
+                  disabled={archiveBusy || actors.length === 0}
+                  onClick={() => setSpecificActorOpen((value) => !value)}
+                  tone={specificActorOpen ? "primary" : "default"}
+                >
+                  <UserRound size={18} />
+                </IconAction>
+                {createActorName ? (
+                  <IconAction label={`新建 ${createActorName} 并归档`} disabled={archiveBusy} onClick={moveToNewActor} tone="default">
+                    <FolderPlus size={18} />
+                  </IconAction>
+                ) : null}
+                <IconAction label="打开搜索页" disabled={!searchUrl} onClick={() => searchUrl && onOpenExternal(searchUrl)} tone="default">
+                  <ExternalLink size={18} />
+                </IconAction>
+                <IconAction label="删除视频" disabled={archiveBusy} onClick={deleteArchiveVideo} tone="danger">
+                  <Trash2 size={18} />
+                </IconAction>
+              </div>
               {specificActorOpen ? (
                 <div className="archive-actor-picker">
                   <div className="archive-actor-picker-head">
@@ -1690,19 +1728,6 @@ function ArchivePage({
                   )}
                 </div>
               ) : null}
-              {createActorName ? (
-                <button className="ghost-button" disabled={archiveBusy} onClick={moveToNewActor}>
-                  <FolderPlus size={17} />
-                  <span>{`新建 ${createActorName} 文件夹并归档`}</span>
-                </button>
-              ) : null}
-              <button className="ghost-button" disabled={!searchUrl} onClick={() => searchUrl && onOpenExternal(searchUrl)}>
-                <span>打开搜索页</span>
-              </button>
-              <button className="danger-button" disabled={archiveBusy} onClick={deleteArchiveVideo}>
-                <Trash2 size={17} />
-                <span>删除视频</span>
-              </button>
             </div>
           </>
         ) : (
@@ -1719,10 +1744,34 @@ function ArchiveStatusPill({ lookup, searching }: { lookup?: ArchiveLookup; sear
   return <span className={lookup.actorName ? "pill good" : "pill warn"}>{lookup.actorName ? `已搜索：${lookup.actorName}` : "已搜索：未匹配"}</span>;
 }
 
-function archiveLookupText(lookup: ArchiveLookup | undefined, searching: boolean) {
-  if (searching) return "搜索中";
-  if (!lookup || needsArchiveLookupRefresh(lookup)) return "未搜索";
-  return lookup.actorName ? `已搜索 · ${lookup.actorName}` : "已搜索（未匹配）";
+function ArchiveSearchState({ lookup, searching }: { lookup?: ArchiveLookup; searching: boolean }) {
+  if (searching) {
+    return (
+      <span className="archive-search-state searching">
+        <Loader2 className="spin" size={15} />
+        <span>搜索中</span>
+      </span>
+    );
+  }
+  if (!lookup || needsArchiveLookupRefresh(lookup)) {
+    return (
+      <span className="archive-search-state unsearched">
+        <CircleX size={15} />
+        <span>未搜索</span>
+      </span>
+    );
+  }
+  return lookup.actorName ? (
+    <span className="archive-search-state matched">
+      <Check size={15} />
+      <span>{lookup.actorName}</span>
+    </span>
+  ) : (
+    <span className="archive-search-state no-match">
+      <Check size={15} />
+      <span>未匹配</span>
+    </span>
+  );
 }
 
 function needsArchiveLookupRefresh(lookup: ArchiveLookup) {
@@ -1730,6 +1779,34 @@ function needsArchiveLookupRefresh(lookup: ArchiveLookup) {
   if (!actorName) return true;
   const lower = actorName.toLowerCase();
   return actorName === "0" || lower.includes("function") || lower.includes("searchs(") || lower.includes("ajax");
+}
+
+function IconAction({
+  label,
+  onClick,
+  disabled = false,
+  tone = "default",
+  children
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  tone?: "default" | "primary" | "danger";
+  children: React.ReactNode;
+}) {
+  const toneClass = tone === "primary" ? "primary" : tone === "danger" ? "danger" : "default";
+  return (
+    <button
+      className={`icon-action ${toneClass}`}
+      onClick={onClick}
+      disabled={disabled}
+      title={label}
+      aria-label={label}
+    >
+      {children}
+      <span className="icon-action-tip">{label}</span>
+    </button>
+  );
 }
 
 function MetricCard({ label, value, tone }: { label: string; value: number; tone?: "warn" }) {
@@ -2615,7 +2692,16 @@ function FrameStrip({
               <button className="frame-preview-nav" onClick={stepPrev} title="上一张" aria-label="上一张">
                 <ChevronLeft size={28} />
               </button>
-              <img className="frame-preview-img" src={convertFileSrc(previewSrc)} alt="" />
+              <div className="frame-preview-img-wrap" onClick={(event) => {
+                const rect = event.currentTarget.getBoundingClientRect();
+                const x = event.clientX - rect.left;
+                if (x < rect.width / 2) stepPrev();
+                else stepNext();
+              }}>
+                <img className="frame-preview-img" src={convertFileSrc(previewSrc)} alt="" />
+                <span className="frame-preview-img-hint prev">‹</span>
+                <span className="frame-preview-img-hint next">›</span>
+              </div>
               <button className="frame-preview-nav" onClick={stepNext} title="下一张" aria-label="下一张">
                 <ChevronRight size={28} />
               </button>
@@ -2651,11 +2737,11 @@ function OptionRow({ checked, label, onChange }: { checked: boolean; label: stri
   );
 }
 
-function MetaItem({ label, value }: { label: string; value: string }) {
+function MetaItem({ label, value, node }: { label: string; value?: string; node?: React.ReactNode }) {
   return (
     <div className="meta-item">
       <span>{label}</span>
-      <strong>{value}</strong>
+      {node ? <div className="meta-item-node">{node}</div> : <strong>{value}</strong>}
     </div>
   );
 }

@@ -536,6 +536,43 @@ button {
   white-space: nowrap;
 }
 
+.meta-item-node {
+  min-width: 0;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.archive-search-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.archive-search-state > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.archive-search-state.searching {
+  color: #b8860b;
+}
+
+.archive-search-state.unsearched {
+  color: #999;
+}
+
+.archive-search-state.matched {
+  color: #1e9e50;
+}
+
+.archive-search-state.no-match {
+  color: #e6a23c;
+}
+
 .panel-heading {
   margin-bottom: 10px;
 }
@@ -1669,8 +1706,9 @@ button {
 }
 
 .archive-frames {
-  overflow: hidden;
+  overflow: auto;
   width: 100%;
+  max-height: min(48vh, 460px);
   border-radius: 10px;
 }
 
@@ -1747,12 +1785,54 @@ button {
   min-height: 0;
 }
 
+.frame-preview-img-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  max-height: 70vh;
+  cursor: pointer;
+}
+
 .frame-preview-img {
   max-width: 100%;
   max-height: 70vh;
   object-fit: contain;
   border-radius: 8px;
   background: #000;
+}
+
+.frame-preview-img-hint {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 60px;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 30px;
+  line-height: 1;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.frame-preview-img-hint.prev {
+  left: 10px;
+}
+
+.frame-preview-img-hint.next {
+  right: 10px;
+}
+
+.frame-preview-img-wrap:hover .frame-preview-img-hint {
+  opacity: 1;
 }
 
 .frame-preview-nav {
@@ -1913,10 +1993,109 @@ button {
   border-top: 1px solid rgba(0, 0, 0, 0.06);
 }
 
-.archive-actions .ghost-button,
-.archive-actions .danger-button,
-.archive-actions .primary-button {
-  width: 100%;
+.archive-move-preview {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.03);
+}
+
+.archive-move-preview-label {
+  color: #666;
+  font-size: 11px;
+}
+
+.archive-move-preview-path {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.archive-move-preview-path.ready {
+  color: #1e9e50;
+}
+
+.archive-move-preview-path.conflict {
+  color: #e6a23c;
+}
+
+.archive-action-icons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.icon-action {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  background: rgba(255, 255, 255, 0.6);
+  color: #1a1a1a;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.icon-action:hover:not(:disabled) {
+  background: rgba(0, 161, 214, 0.12);
+  border-color: rgba(0, 161, 214, 0.3);
+}
+
+.icon-action.primary {
+  color: #00a1d6;
+  border-color: rgba(0, 161, 214, 0.3);
+}
+
+.icon-action.primary:hover:not(:disabled) {
+  background: rgba(0, 161, 214, 0.16);
+}
+
+.icon-action.danger {
+  color: #d9534f;
+  border-color: rgba(217, 83, 79, 0.25);
+}
+
+.icon-action.danger:hover:not(:disabled) {
+  background: rgba(217, 83, 79, 0.12);
+  border-color: rgba(217, 83, 79, 0.35);
+}
+
+.icon-action:disabled {
+  color: #bbb;
+  border-color: rgba(0, 0, 0, 0.04);
+  background: rgba(0, 0, 0, 0.02);
+  cursor: not-allowed;
+}
+
+.icon-action-tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: rgba(20, 20, 20, 0.92);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.icon-action:hover .icon-action-tip {
+  opacity: 1;
 }
 
 .archive-summary {
