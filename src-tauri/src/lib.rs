@@ -2810,7 +2810,7 @@ fn cover_path_for_video(
     cover_dir.join(format!("{hash:x}.jpg"))
 }
 
-const FRAME_COUNT: usize = 10;
+const FRAME_COUNT: usize = 20;
 
 fn frame_percent_for_index(index: usize) -> f64 {
     let step = 100.0 / (FRAME_COUNT as f64 + 1.0);

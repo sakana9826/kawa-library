@@ -264,7 +264,7 @@ button {
 }
 
 .archive-page {
-  grid-template-columns: minmax(0, 1fr) minmax(460px, 560px);
+  grid-template-columns: minmax(240px, 340px) minmax(0, 1fr);
 }
 
 /* ========== Cards / Panels ========== */
@@ -1672,12 +1672,11 @@ button {
   overflow: hidden;
   width: 100%;
   border-radius: 10px;
-  cursor: pointer;
 }
 
 .frame-strip {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -1687,6 +1686,12 @@ button {
   aspect-ratio: 16 / 9;
   border-radius: 6px;
   background: rgba(0, 0, 0, 0.05);
+  cursor: zoom-in;
+}
+
+.frame-cell:hover {
+  outline: 2px solid rgba(0, 161, 214, 0.55);
+  outline-offset: -2px;
 }
 
 .frame-cell img {
@@ -1712,6 +1717,117 @@ button {
   color: #bbb;
 }
 
+.frame-preview-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.75);
+  padding: 24px;
+}
+
+.frame-preview-stage {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 14px;
+  max-width: min(1080px, 94vw);
+  max-height: 92vh;
+  width: 100%;
+}
+
+.frame-preview-main {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 0;
+}
+
+.frame-preview-img {
+  max-width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #000;
+}
+
+.frame-preview-nav {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  cursor: pointer;
+}
+
+.frame-preview-nav:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.frame-preview-thumbs {
+  display: grid;
+  grid-template-columns: repeat(20, minmax(48px, 1fr));
+  gap: 4px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.frame-preview-thumb {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 4px;
+  border: 2px solid transparent;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+}
+
+.frame-preview-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.frame-preview-thumb span {
+  color: #fff;
+  font-size: 11px;
+}
+
+.frame-preview-thumb.active {
+  border-color: #00a1d6;
+}
+
+.frame-preview-close {
+  position: absolute;
+  top: -12px;
+  right: -12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  cursor: pointer;
+}
+
+.frame-preview-close:hover {
+  background: rgba(255, 255, 255, 0.35);
+}
+
 .archive-candidate-list {
   display: grid;
   align-content: start;
@@ -1721,10 +1837,11 @@ button {
 }
 
 .archive-candidate {
-  display: grid;
-  gap: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
-  padding: 10px;
+  padding: 6px 8px;
   border: 1px solid transparent;
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.03);
@@ -1736,6 +1853,19 @@ button {
 .archive-candidate.active {
   border-color: rgba(0, 161, 214, 0.25);
   background: rgba(0, 161, 214, 0.1);
+}
+
+.archive-candidate-select {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  padding: 4px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .archive-candidate strong,
@@ -1753,6 +1883,29 @@ button {
 .archive-candidate span {
   color: #666;
   font-size: 12px;
+}
+
+.archive-candidate-archive {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #00a1d6;
+  cursor: pointer;
+}
+
+.archive-candidate-archive:hover:not(:disabled) {
+  background: rgba(0, 161, 214, 0.15);
+}
+
+.archive-candidate-archive:disabled {
+  color: #bbb;
+  cursor: not-allowed;
 }
 
 .archive-actions {
@@ -2138,7 +2291,7 @@ button {
   }
 
   .archive-page {
-    grid-template-columns: minmax(0, 1fr) minmax(420px, 500px);
+    grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
   }
 
   .dedup-stats {
@@ -2164,6 +2317,6 @@ button {
   }
 
   .archive-page {
-    grid-template-columns: minmax(0, 1fr) minmax(380px, 440px);
+    grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
   }
 }

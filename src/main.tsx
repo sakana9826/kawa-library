@@ -6,13 +6,17 @@ import {
   ArrowDownToLine,
   ArrowDown,
   ArrowUp,
+  Archive,
   BadgeAlert,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   CheckCircle2,
   FileVideo,
   FolderPlus,
   Library,
   Loader2,
+  Play,
   PlayCircle,
   RefreshCw,
   Search,
@@ -20,6 +24,7 @@ import {
   Settings2,
   Trash2,
   UserRound,
+  X,
 } from "lucide-react";
 import "./styles.css";
 
@@ -1232,8 +1237,6 @@ function ArchivePage({
     () => sortActors(actors, specificActorSort, specificActorSortDirection),
     [actors, specificActorSort, specificActorSortDirection]
   );
-  const canArchiveExistingActor = Boolean(effectiveActorPath && movePreview);
-  const canArchiveNewActor = Boolean(createActorName);
 
   useEffect(() => {
     if (videos.length === 0) {
@@ -1562,7 +1565,6 @@ function ArchivePage({
                 >
                   <div>
                     <strong title={video.name}>{video.name}</strong>
-                    <span>{code || video.name}</span>
                   </div>
                   <ArchiveStatusPill lookup={code ? lookups[code] : undefined} searching={code ? searchingCodes.has(code) : false} />
                 </button>
@@ -1583,7 +1585,7 @@ function ArchivePage({
 
         {selectedVideo ? (
           <>
-            <div className="archive-frames" onClick={() => onOpenVideo(selectedVideo.path)} role="button" tabIndex={0}>
+            <div className="archive-frames">
               <FrameStrip
                 rootPath={settings.rootPath}
                 video={selectedVideo}
@@ -1593,36 +1595,52 @@ function ArchivePage({
             <div className="meta-list">
               <MetaItem label="识别番号" value={lookup?.code || normalizedCode || selectedVideo.name} />
               <MetaItem label="搜索状态" value={archiveLookupText(lookup, searchingCodes.has(normalizedCode))} />
-              <MetaItem label="判断演员" value={isLookupInvalid ? "待重试" : lookup?.actorName ?? effectiveActor?.name ?? "未判断"} />
               <MetaItem label="搜索站点" value={settings.metadataSiteUrl || DEFAULT_METADATA_SITE} />
-              <MetaItem label="本地候选演员" value={`${matchedActors.length} 个`} />
             </div>
             <div className="archive-candidate-list">
               {candidates.length === 0 ? (
                 <EmptyLine text={!isLookupInvalid && lookup?.actorName ? "联网已识别演员，但本地没有同名目录" : "本地库没有匹配到相同番号的演员"} />
               ) : (
-                candidates.map((actor) => (
-                  <button
-                    className={effectiveActorPath === actor.path ? "archive-candidate active" : "archive-candidate"}
-                    key={actor.path}
-                    onClick={() => setSelectedActorPath(actor.path)}
-                  >
-                    <strong>{actor.name}</strong>
-                    <span>{displayPath(actor.path)}</span>
-                  </button>
-                ))
+                candidates.map((actor) => {
+                  const isActive = effectiveActorPath === actor.path;
+                  const canArchive = !archiveBusy && Boolean(effectiveActorPath && movePreview);
+                  return (
+                    <div
+                      className={isActive ? "archive-candidate active" : "archive-candidate"}
+                      key={actor.path}
+                    >
+                      <button
+                        className="archive-candidate-select"
+                        onClick={() => setSelectedActorPath(actor.path)}
+                        title={displayPath(actor.path)}
+                      >
+                        <strong>{actor.name}</strong>
+                        <span>{displayPath(actor.path)}</span>
+                      </button>
+                      <button
+                        className="archive-candidate-archive"
+                        disabled={!canArchive}
+                        onClick={moveToActor}
+                        title="确认归档到演员目录"
+                        aria-label="确认归档到演员目录"
+                      >
+                        <Archive size={18} />
+                      </button>
+                    </div>
+                  );
+                })
               )}
             </div>
             {movePreview ? <div className="muted-box">{movePreview.message}</div> : null}
             {archiveMessage ? <div className="muted-box">{archiveMessage}</div> : null}
             <div className="action-stack archive-actions">
+              <button className="ghost-button" onClick={() => onOpenVideo(selectedVideo.path)}>
+                <Play size={17} />
+                <span>播放</span>
+              </button>
               <button className="primary-button" disabled={(!settings.onlineMetadataEnabled && !isFc2Code) || !normalizedCode || searchingCodes.has(normalizedCode)} onClick={() => searchCode(normalizedCode)}>
                 <Search size={17} />
                 <span>{searchingCodes.has(normalizedCode) ? "搜索中" : isFc2Code ? "判断 FC2" : "搜索演员"}</span>
-              </button>
-              <button className="primary-button" disabled={archiveBusy || (!canArchiveExistingActor && !canArchiveNewActor)} onClick={moveToActor}>
-                <CheckCircle2 size={17} />
-                <span>{canArchiveNewActor && !effectiveActorPath ? `新建 ${createActorName} 文件夹并归档` : "确认归档到演员目录"}</span>
               </button>
               <button className="ghost-button" disabled={archiveBusy || actors.length === 0} onClick={() => setSpecificActorOpen((value) => !value)}>
                 <UserRound size={17} />
@@ -1704,7 +1722,7 @@ function ArchiveStatusPill({ lookup, searching }: { lookup?: ArchiveLookup; sear
 function archiveLookupText(lookup: ArchiveLookup | undefined, searching: boolean) {
   if (searching) return "搜索中";
   if (!lookup || needsArchiveLookupRefresh(lookup)) return "未搜索";
-  return lookup.actorName ? `已搜索（${lookup.actorName}）` : "已搜索（未匹配）";
+  return lookup.actorName ? `已搜索 · ${lookup.actorName}` : "已搜索（未匹配）";
 }
 
 function needsArchiveLookupRefresh(lookup: ArchiveLookup) {
@@ -2504,11 +2522,14 @@ function FrameStrip({
 }) {
   const [frames, setFrames] = useState<string[]>([]);
   const [failed, setFailed] = useState(false);
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const requestIdRef = useRef(0);
+  const stripRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setFrames([]);
     setFailed(false);
+    setPreviewIndex(null);
     requestIdRef.current += 1;
   }, [video.path]);
 
@@ -2541,27 +2562,83 @@ function FrameStrip({
     };
   }, [rootPath, video.path, eager]);
 
-  const slots = Array.from({ length: 10 }, (_, index) => frames[index] ?? null);
+  const total = 20;
+  const slots = Array.from({ length: total }, (_, index) => frames[index] ?? null);
+  const previewSrc = previewIndex !== null ? frames[previewIndex] ?? null : null;
+  const stepPrev = () => setPreviewIndex((current) => (current === null ? null : (current - 1 + total) % total));
+  const stepNext = () => setPreviewIndex((current) => (current === null ? null : (current + 1) % total));
+
+  useEffect(() => {
+    if (previewIndex === null) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPreviewIndex(null);
+      else if (event.key === "ArrowLeft") stepPrev();
+      else if (event.key === "ArrowRight") stepNext();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [previewIndex]);
 
   return (
-    <div className="frame-strip">
-      {slots.map((src, index) => (
-        <div className="frame-cell" key={index} style={visualStyle(video.name)}>
-          {src ? (
-            <img
-              src={convertFileSrc(src)}
-              alt=""
-              loading="lazy"
-              onError={() => setFrames((current) => current.map((frame, i) => (i === index ? "" : frame)))}
-            />
-          ) : (
-            <div className={failed ? "frame-fallback failed" : "frame-fallback"}>
-              <span>{Math.round(((index + 1) / 11) * 100)}%</span>
+    <>
+      <div className="frame-strip" ref={stripRef}>
+        {slots.map((src, index) => (
+          <div
+            className="frame-cell"
+            key={index}
+            style={visualStyle(video.name)}
+            onClick={() => src && setPreviewIndex(index)}
+            role={src ? "button" : undefined}
+            tabIndex={src ? 0 : undefined}
+            onKeyDown={src ? (event) => { if (event.key === "Enter") setPreviewIndex(index); } : undefined}
+          >
+            {src ? (
+              <img
+                src={convertFileSrc(src)}
+                alt=""
+                loading="lazy"
+                onError={() => setFrames((current) => current.map((frame, i) => (i === index ? "" : frame)))}
+              />
+            ) : (
+              <div className={failed ? "frame-fallback failed" : "frame-fallback"}>
+                <span>{Math.round(((index + 1) / (total + 1)) * 100)}%</span>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {previewIndex !== null && previewSrc ? (
+        <div className="frame-preview-overlay" onClick={() => setPreviewIndex(null)}>
+          <div className="frame-preview-stage" onClick={(event) => event.stopPropagation()}>
+            <div className="frame-preview-main">
+              <button className="frame-preview-nav" onClick={stepPrev} title="上一张" aria-label="上一张">
+                <ChevronLeft size={28} />
+              </button>
+              <img className="frame-preview-img" src={convertFileSrc(previewSrc)} alt="" />
+              <button className="frame-preview-nav" onClick={stepNext} title="下一张" aria-label="下一张">
+                <ChevronRight size={28} />
+              </button>
             </div>
-          )}
+            <div className="frame-preview-thumbs">
+              {slots.map((src, index) => (
+                <button
+                  className={index === previewIndex ? "frame-preview-thumb active" : "frame-preview-thumb"}
+                  key={index}
+                  onClick={() => setPreviewIndex(index)}
+                  title={`${Math.round(((index + 1) / (total + 1)) * 100)}%`}
+                >
+                  {src ? <img src={convertFileSrc(src)} alt="" /> : <span>{index + 1}</span>}
+                </button>
+              ))}
+            </div>
+            <button className="frame-preview-close" onClick={() => setPreviewIndex(null)} title="关闭" aria-label="关闭">
+              <X size={20} />
+            </button>
+          </div>
         </div>
-      ))}
-    </div>
+      ) : null}
+    </>
   );
 }
 
